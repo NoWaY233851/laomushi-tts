@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-import os, sys, io, contextlib, time, logging, warnings
+import os, sys, io, contextlib, time, logging, warnings, subprocess
+import readline  # 让 input() 能正确删除中文
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GSV_HOME = os.environ.get("GSV_HOME")
@@ -21,7 +22,7 @@ SOVITS = os.path.join(HERE, "weights", "laomushi_v2_e16.pth")
 GPT = os.path.join(HERE, "weights", "laomushi-e20.ckpt")
 REF = os.path.join(HERE, "ref", "ref.wav")
 REF_TEXT = "今天天气不错，我们一起出去走走吧。"
-DEVICE = os.environ.get("TTS_DEVICE", "cuda")
+DEVICE = os.environ.get("TTS_DEVICE", "cpu")
 
 
 @contextlib.contextmanager
@@ -38,11 +39,11 @@ def tts_cli(input_text=None, output_path=None):
         output_path = os.path.abspath(output_path)
     os.chdir(GSV_HOME)
     from GPT_SoVITS.TTS_infer_pack.TTS import TTS, TTS_Config
-    cfg = TTS_Config(os.path.join(GSV_HOME, "GPT_SoVITS/configs/tts_infer.yaml"))
-    cfg.device = DEVICE; cfg.is_half = (DEVICE == "cuda"); cfg.version = "v2Pro"
-    cfg.t2s_weights_path = GPT; cfg.vits_weights_path = SOVITS
     print("[loading]")
     with _quiet():
+        cfg = TTS_Config(os.path.join(GSV_HOME, "GPT_SoVITS/configs/tts_infer.yaml"))
+        cfg.device = DEVICE; cfg.is_half = False; cfg.version = "v2Pro"
+        cfg.t2s_weights_path = GPT; cfg.vits_weights_path = SOVITS
         engine = TTS(cfg)
 
     def run(text, out, play=True):
@@ -56,13 +57,7 @@ def tts_cli(input_text=None, output_path=None):
         if not play:
             return
         print(f"[saved] {out}")
-        try:
-            import winsound; winsound.PlaySound(out, winsound.SND_FILENAME)
-        except Exception:
-            import subprocess, shutil
-            ff = shutil.which("ffplay")
-            if ff:
-                subprocess.run([ff, "-nodisp", "-autoexit", "-loglevel", "quiet", out])
+        subprocess.run(["afplay", out])
 
     with _quiet():
         run("预热。", os.path.join(HERE, "_warmup.wav"), play=False)
